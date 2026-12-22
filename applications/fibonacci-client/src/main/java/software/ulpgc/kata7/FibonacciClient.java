@@ -23,4 +23,7 @@ public class FibonacciClient {
                 .GET()
                 .build();
     }
+
+    private FibonacciClient() {}
+
 }
