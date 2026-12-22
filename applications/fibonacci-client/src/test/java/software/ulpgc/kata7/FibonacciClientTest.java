@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -78,4 +79,52 @@ class FibonacciClientTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void runOnceSendsRequestAndPrintsResponse() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 8080), 0);
+        server.createContext("/api/v1/fibonacci/", exchange -> {
+            exchange.getResponseHeaders().set("X-Node", "node-1");
+            byte[] body = "[0,1,1]".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) {
+                output.write(body);
+            }
+        });
+        server.start();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            var buffer = new ByteArrayOutputStream();
+            PrintStream original = System.out;
+            try (var output = new PrintStream(buffer, true, StandardCharsets.UTF_8)) {
+                System.setOut(output);
+                Main.runOnce(client, 3);
+            } finally {
+                System.setOut(original);
+            }
+            assertEquals("Node: node-1 | Body: [0,1,1]", buffer.toString(StandardCharsets.UTF_8).strip());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void runLoopExecutesWhileConditionIsTrue() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 8080), 0);
+        server.createContext("/api/v1/fibonacci/", exchange -> {
+            byte[] body = "[0,1]".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) {
+                output.write(body);
+            }
+        });
+        server.start();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            AtomicBoolean keepRunning = new AtomicBoolean(true);
+            Main.runLoop(client, () -> keepRunning.getAndSet(false), 0);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+
 }
