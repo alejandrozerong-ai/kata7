@@ -12,7 +12,6 @@
     <modules>
         <module>applications/fibonacci-service</module>
         <module>applications/fibonacci-client</module>
-        <module>fibonacci-service</module>
     </modules>
 
     <properties>
